@@ -1,0 +1,128 @@
+services:
+  catalog:
+    build:
+      context: ./backend
+    command: ["uvicorn", "services.catalog.main:app", "--host", "0.0.0.0", "--port", "8001"]
+    environment:
+      DATA_DIR: /data
+      NEW_RELIC_APP_NAME: ${NEW_RELIC_CATALOG_APP_NAME:-ShopEasy-Catalog}
+      NEW_RELIC_LICENSE_KEY: ${NEW_RELIC_LICENSE_KEY:-}
+    volumes:
+      - catalog-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  inventory:
+    build:
+      context: ./backend
+    command: ["uvicorn", "services.inventory.main:app", "--host", "0.0.0.0", "--port", "8002"]
+    environment:
+      DATA_DIR: /data
+      NEW_RELIC_APP_NAME: ${NEW_RELIC_INVENTORY_APP_NAME:-ShopEasy-Inventory}
+      NEW_RELIC_LICENSE_KEY: ${NEW_RELIC_LICENSE_KEY:-}
+    volumes:
+      - inventory-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8002/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  orders:
+    build:
+      context: ./backend
+    command: ["uvicorn", "services.orders.main:app", "--host", "0.0.0.0", "--port", "8003"]
+    environment:
+      DATA_DIR: /data
+      NEW_RELIC_APP_NAME: ${NEW_RELIC_ORDERS_APP_NAME:-ShopEasy-Orders}
+      NEW_RELIC_LICENSE_KEY: ${NEW_RELIC_LICENSE_KEY:-}
+    volumes:
+      - orders-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8003/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  payments:
+    build:
+      context: ./backend
+    command: ["uvicorn", "services.payments.main:app", "--host", "0.0.0.0", "--port", "8004"]
+    environment:
+      DATA_DIR: /data
+      NEW_RELIC_APP_NAME: ${NEW_RELIC_PAYMENTS_APP_NAME:-ShopEasy-Payments}
+      NEW_RELIC_LICENSE_KEY: ${NEW_RELIC_LICENSE_KEY:-}
+    volumes:
+      - payments-data:/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8004/health', timeout=2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    restart: unless-stopped
+
+  api-gateway:
+    build:
+      context: ./backend
+    command: ["uvicorn", "services.api_gateway.main:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      CATALOG_URL: http://catalog:8001
+      INVENTORY_URL: http://inventory:8002
+      ORDERS_URL: http://orders:8003
+      PAYMENTS_URL: http://payments:8004
+      SHOPEASY_CORS_ORIGINS: ${SHOPEASY_CORS_ORIGINS:-http://localhost:8080}
+      NEW_RELIC_APP_NAME: ${NEW_RELIC_GATEWAY_APP_NAME:-ShopEasy-Gateway}
+      NEW_RELIC_LICENSE_KEY: ${NEW_RELIC_LICENSE_KEY:-}
+    ports:
+      - "${API_PORT:-8000}:8000"
+    depends_on:
+      catalog:
+        condition: service_healthy
+      inventory:
+        condition: service_healthy
+      orders:
+        condition: service_healthy
+      payments:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/health', timeout=5)"]
+      interval: 15s
+      timeout: 7s
+      retries: 5
+      start_period: 15s
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+    environment:
+      API_GATEWAY_HOST: api-gateway
+      NGINX_DNS_RESOLVER: 127.0.0.11
+    ports:
+      - "${WEB_PORT:-8080}:8080"
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/healthz || exit 1"]
+      interval: 20s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    restart: unless-stopped
+
+volumes:
+  catalog-data:
+  inventory-data:
+  orders-data:
+  payments-data:

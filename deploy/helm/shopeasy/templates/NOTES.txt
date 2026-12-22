@@ -1,0 +1,15 @@
+ShopEasy has been installed.
+
+Open the storefront using Minikube:
+  minikube service {{ include "shopeasy.serviceName" (dict "root" . "component" "frontend") }} --namespace {{ .Release.Namespace }} --url
+
+Check workload and database storage status:
+  kubectl get deployments,services,pods,pvc --namespace {{ .Release.Namespace }}
+
+The API gateway is internal to the cluster. The frontend proxies /api requests to it.
+
+{{- if .Values.newRelic.existingSecret }}
+New Relic Python agent is configured with Secret {{ .Values.newRelic.existingSecret }}.
+{{- else }}
+New Relic telemetry is not configured. See deploy/helm/README.md to create a license-key Secret and enable APM.
+{{- end }}

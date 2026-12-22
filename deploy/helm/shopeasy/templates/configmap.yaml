@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "shopeasy.fullname" . }}-config
+  labels:
+    {{- include "shopeasy.labels" (dict "root" . "component" "config") | nindent 4 }}
+data:
+  DATA_DIR: /data
+  SHOPEASY_CORS_ORIGINS: {{ .Values.apiGateway.corsOrigins | quote }}
+  SERVICE_REQUEST_TIMEOUT: {{ .Values.apiGateway.requestTimeoutSeconds | quote }}
+  SERVICE_CONNECT_TIMEOUT: {{ .Values.apiGateway.connectTimeoutSeconds | quote }}
+  CATALOG_URL: {{ printf "http://%s:%d" (include "shopeasy.serviceName" (dict "root" . "component" "catalog")) (int .Values.backend.services.catalog.port) | quote }}
+  INVENTORY_URL: {{ printf "http://%s:%d" (include "shopeasy.serviceName" (dict "root" . "component" "inventory")) (int .Values.backend.services.inventory.port) | quote }}
+  ORDERS_URL: {{ printf "http://%s:%d" (include "shopeasy.serviceName" (dict "root" . "component" "orders")) (int .Values.backend.services.orders.port) | quote }}
+  PAYMENTS_URL: {{ printf "http://%s:%d" (include "shopeasy.serviceName" (dict "root" . "component" "payments")) (int .Values.backend.services.payments.port) | quote }}
+

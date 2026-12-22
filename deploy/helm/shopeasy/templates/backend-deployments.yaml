@@ -1,0 +1,91 @@
+{{- range $service := .Values.backend.services }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "shopeasy.serviceName" (dict "root" $ "component" $service.name) }}
+  labels:
+    {{- include "shopeasy.labels" (dict "root" $ "component" $service.name) | nindent 4 }}
+spec:
+  replicas: 1
+  strategy:
+    type: {{ if $service.persistentStorage }}Recreate{{ else }}RollingUpdate{{ end }}
+  selector:
+    matchLabels:
+      {{- include "shopeasy.selectorLabels" (dict "root" $ "component" $service.name) | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "shopeasy.selectorLabels" (dict "root" $ "component" $service.name) | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        {{- toYaml $.Values.backend.podSecurityContext | nindent 8 }}
+      {{- with $.Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: {{ $service.name }}
+          image: "{{ $.Values.backend.image.repository }}:{{ $.Values.backend.image.tag }}"
+          imagePullPolicy: {{ $.Values.backend.image.pullPolicy }}
+          args:
+            - uvicorn
+            - {{ $service.module | quote }}
+            - --host
+            - 0.0.0.0
+            - --port
+            - {{ $service.port | quote }}
+          ports:
+            - name: http
+              containerPort: {{ $service.port }}
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: {{ include "shopeasy.fullname" $ }}-config
+          env:
+            - name: NEW_RELIC_APP_NAME
+              value: {{ $service.appName | quote }}
+            {{- if $.Values.newRelic.existingSecret }}
+            - name: NEW_RELIC_LICENSE_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $.Values.newRelic.existingSecret | quote }}
+                  key: {{ $.Values.newRelic.licenseKeySecretKey | quote }}
+            {{- end }}
+          startupProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 5
+            timeoutSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 2
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: {{ $service.readinessPath }}
+              port: http
+            periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 3
+          securityContext:
+            {{- toYaml $.Values.backend.containerSecurityContext | nindent 12 }}
+          resources:
+            {{- toYaml $.Values.backend.resources | nindent 12 }}
+          {{- if $service.persistentStorage }}
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          {{- end }}
+      {{- if $service.persistentStorage }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: {{ include "shopeasy.serviceName" (dict "root" $ "component" $service.name) }}
+      {{- end }}
+{{- end }}
+

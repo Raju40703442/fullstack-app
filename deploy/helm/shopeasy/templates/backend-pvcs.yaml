@@ -1,0 +1,21 @@
+{{- range $service := .Values.backend.services }}
+{{- if $service.persistentStorage }}
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "shopeasy.serviceName" (dict "root" $ "component" $service.name) }}
+  labels:
+    {{- include "shopeasy.labels" (dict "root" $ "component" $service.name) | nindent 4 }}
+spec:
+  accessModes:
+    - ReadWriteOnce
+  {{- if $.Values.persistence.storageClassName }}
+  storageClassName: {{ $.Values.persistence.storageClassName | quote }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ $.Values.persistence.size }}
+{{- end }}
+{{- end }}
+
