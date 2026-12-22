@@ -1,0 +1,81 @@
+{{- if and .Values.postgres.enabled .Values.backend.migration.enabled }}
+{{- if .Values.backend.enabled }}
+{{- fail "Disable backend.enabled while running the SQLite-to-PostgreSQL migration so SQLite writes stop." }}
+{{- end }}
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: {{ include "shopeasy.postgresName" . }}-sqlite-migration
+  labels:
+    {{- include "shopeasy.labels" (dict "root" . "component" "postgres-migration") | nindent 4 }}
+  annotations:
+    "helm.sh/hook": post-install,post-upgrade
+    "helm.sh/hook-weight": "10"
+    "helm.sh/hook-delete-policy": before-hook-creation,hook-succeeded
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 300
+  template:
+    metadata:
+      labels:
+        {{- include "shopeasy.selectorLabels" (dict "root" . "component" "postgres-migration") | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      containers:
+        - name: migrate
+          image: "{{ .Values.backend.image.repository }}:{{ .Values.backend.image.tag }}"
+          imagePullPolicy: {{ .Values.backend.image.pullPolicy }}
+          command: ["python", "/app/tools/migrate_sqlite_to_postgres.py"]
+          envFrom:
+            - configMapRef:
+                name: {{ include "shopeasy.fullname" . }}-config
+          env:
+            - name: POSTGRES_USER
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.postgres.auth.existingSecret | quote }}
+                  key: {{ .Values.postgres.auth.appUsernameKey | quote }}
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.postgres.auth.existingSecret | quote }}
+                  key: {{ .Values.postgres.auth.appPasswordKey | quote }}
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 300m
+              memory: 256Mi
+          volumeMounts:
+            - name: legacy-catalog
+              mountPath: /legacy/catalog
+              readOnly: true
+            - name: legacy-inventory
+              mountPath: /legacy/inventory
+              readOnly: true
+            - name: legacy-orders
+              mountPath: /legacy/orders
+              readOnly: true
+            - name: legacy-payments
+              mountPath: /legacy/payments
+              readOnly: true
+      volumes:
+        - name: legacy-catalog
+          persistentVolumeClaim:
+            claimName: {{ include "shopeasy.serviceName" (dict "root" . "component" "catalog") }}
+            readOnly: true
+        - name: legacy-inventory
+          persistentVolumeClaim:
+            claimName: {{ include "shopeasy.serviceName" (dict "root" . "component" "inventory") }}
+            readOnly: true
+        - name: legacy-orders
+          persistentVolumeClaim:
+            claimName: {{ include "shopeasy.serviceName" (dict "root" . "component" "orders") }}
+            readOnly: true
+        - name: legacy-payments
+          persistentVolumeClaim:
+            claimName: {{ include "shopeasy.serviceName" (dict "root" . "component" "payments") }}
+            readOnly: true
+{{- end }}

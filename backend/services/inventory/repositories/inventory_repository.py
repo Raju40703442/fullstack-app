@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from services.shared.db.connection import connect, database_path
+from services.shared.db.connection import begin_write, connect, database_path
 
 DB_PATH = database_path("inventory")
 
@@ -82,14 +82,17 @@ def reserve_stock(order_id: str, items: list[dict[str, Any]]) -> None:
 
     with connect(DB_PATH) as connection:
         try:
-            connection.execute("BEGIN IMMEDIATE")
+            begin_write(connection)
             if connection.execute(
                 "SELECT 1 FROM reservations WHERE order_id = ?", (order_id,)
             ).fetchone():
                 raise ReservationAlreadyExists
             for product_id, quantity in quantities.items():
+                query = "SELECT quantity FROM inventory WHERE product_id = ?"
+                if connection.is_postgres:
+                    query += " FOR UPDATE"
                 row = connection.execute(
-                    "SELECT quantity FROM inventory WHERE product_id = ?", (product_id,)
+                    query, (product_id,)
                 ).fetchone()
                 if row is None:
                     raise InventoryItemNotFound(product_id)
@@ -113,11 +116,11 @@ def reserve_stock(order_id: str, items: list[dict[str, Any]]) -> None:
 
 def commit_reservation(order_id: str) -> None:
     with connect(DB_PATH) as connection:
-        connection.execute("BEGIN IMMEDIATE")
-        rows = connection.execute(
-            "SELECT product_id, quantity, status FROM reservations WHERE order_id = ?",
-            (order_id,),
-        ).fetchall()
+        begin_write(connection)
+        query = "SELECT product_id, quantity, status FROM reservations WHERE order_id = ?"
+        if connection.is_postgres:
+            query += " FOR UPDATE"
+        rows = connection.execute(query, (order_id,)).fetchall()
         if not rows:
             connection.rollback()
             raise ReservationNotFound
@@ -140,11 +143,11 @@ def commit_reservation(order_id: str) -> None:
 
 def release_reservation(order_id: str) -> None:
     with connect(DB_PATH) as connection:
-        connection.execute("BEGIN IMMEDIATE")
-        rows = connection.execute(
-            "SELECT product_id, quantity, status FROM reservations WHERE order_id = ?",
-            (order_id,),
-        ).fetchall()
+        begin_write(connection)
+        query = "SELECT product_id, quantity, status FROM reservations WHERE order_id = ?"
+        if connection.is_postgres:
+            query += " FOR UPDATE"
+        rows = connection.execute(query, (order_id,)).fetchall()
         for row in rows:
             if row["status"] == "released":
                 continue

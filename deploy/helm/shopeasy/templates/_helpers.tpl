@@ -10,6 +10,10 @@
 {{- printf "%s-%s" (include "shopeasy.fullname" .root) .component | trunc 63 | trimSuffix "-" -}}
 {{- end -}}
 
+{{- define "shopeasy.postgresName" -}}
+{{- printf "%s-postgres" (include "shopeasy.fullname" .) | trunc 63 | trimSuffix "-" -}}
+{{- end -}}
+
 {{- define "shopeasy.labels" -}}
 helm.sh/chart: {{ printf "%s-%s" .root.Chart.Name .root.Chart.Version | replace "+" "_" }}
 app.kubernetes.io/name: {{ include "shopeasy.name" .root }}

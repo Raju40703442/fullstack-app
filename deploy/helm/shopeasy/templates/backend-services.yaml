@@ -1,3 +1,4 @@
+{{- if .Values.backend.enabled }}
 {{- range $service := .Values.backend.services }}
 ---
 apiVersion: v1
@@ -15,5 +16,6 @@ spec:
       port: {{ $service.port }}
       targetPort: http
       protocol: TCP
+{{- end }}
 {{- end }}
 

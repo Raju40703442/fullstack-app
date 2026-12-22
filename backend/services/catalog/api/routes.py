@@ -1,10 +1,10 @@
-import sqlite3
 from typing import Any
 
 from fastapi import APIRouter, HTTPException, Response
 
 from services.catalog.repositories import catalog_repository as repository
 from services.catalog.schemas import ProductInput
+from services.shared.db.connection import INTEGRITY_ERRORS, is_unique_violation
 
 router = APIRouter()
 
@@ -32,8 +32,8 @@ def get_product(product_id: str) -> dict[str, Any]:
 def create_product(product: ProductInput) -> dict[str, Any]:
     try:
         repository.create_product(product.model_dump())
-    except sqlite3.IntegrityError as error:
-        if "UNIQUE constraint failed" in str(error):
+    except INTEGRITY_ERRORS as error:
+        if is_unique_violation(error):
             raise HTTPException(status_code=409, detail="A product with this id already exists") from error
         raise
     return product.model_dump()

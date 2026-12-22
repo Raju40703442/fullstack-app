@@ -9,6 +9,10 @@ data:
   SHOPEASY_CORS_ORIGINS: {{ .Values.apiGateway.corsOrigins | quote }}
   SERVICE_REQUEST_TIMEOUT: {{ .Values.apiGateway.requestTimeoutSeconds | quote }}
   SERVICE_CONNECT_TIMEOUT: {{ .Values.apiGateway.connectTimeoutSeconds | quote }}
+  {{- if .Values.postgres.enabled }}
+  POSTGRES_HOST: {{ include "shopeasy.postgresName" . | quote }}
+  POSTGRES_PORT: "5432"
+  {{- end }}
   CATALOG_URL: {{ printf "http://%s:%d" (include "shopeasy.serviceName" (dict "root" . "component" "catalog")) (int .Values.backend.services.catalog.port) | quote }}
   INVENTORY_URL: {{ printf "http://%s:%d" (include "shopeasy.serviceName" (dict "root" . "component" "inventory")) (int .Values.backend.services.inventory.port) | quote }}
   ORDERS_URL: {{ printf "http://%s:%d" (include "shopeasy.serviceName" (dict "root" . "component" "orders")) (int .Values.backend.services.orders.port) | quote }}

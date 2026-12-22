@@ -1,0 +1,19 @@
+{{- if .Values.postgres.enabled }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "shopeasy.postgresName" . }}-init
+  labels:
+    {{- include "shopeasy.labels" (dict "root" . "component" "postgres") | nindent 4 }}
+data:
+  10-create-databases.sh: |
+    #!/bin/sh
+    set -eu
+    psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<EOSQL
+    CREATE ROLE shopeasy_app LOGIN PASSWORD '${POSTGRES_APP_PASSWORD}';
+    CREATE DATABASE shopeasy_catalog OWNER shopeasy_app;
+    CREATE DATABASE shopeasy_inventory OWNER shopeasy_app;
+    CREATE DATABASE shopeasy_orders OWNER shopeasy_app;
+    CREATE DATABASE shopeasy_payments OWNER shopeasy_app;
+    EOSQL
+{{- end }}

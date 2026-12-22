@@ -1,10 +1,10 @@
-import sqlite3
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
 
 from services.orders.repositories import orders_repository as repository
 from services.orders.schemas import CreateOrder, OrderUpdate
+from services.shared.db.connection import INTEGRITY_ERRORS, is_unique_violation
 
 router = APIRouter()
 
@@ -24,8 +24,8 @@ def list_orders() -> dict[str, list[dict[str, Any]]]:
 def create_order(payload: CreateOrder) -> dict[str, Any]:
     try:
         return repository.create_order(payload.model_dump())
-    except sqlite3.IntegrityError as error:
-        if "UNIQUE constraint failed" in str(error):
+    except INTEGRITY_ERRORS as error:
+        if is_unique_violation(error):
             raise HTTPException(status_code=409, detail="Order already exists") from error
         raise
 

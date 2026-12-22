@@ -3,7 +3,7 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-from services.shared.db.connection import connect, database_path
+from services.shared.db.connection import begin_write, connect, database_path
 
 DB_PATH = database_path("orders")
 
@@ -38,7 +38,7 @@ def create_order(payload: dict[str, Any]) -> dict[str, Any]:
     now = datetime.now(timezone.utc).isoformat()
     with connect(DB_PATH) as connection:
         try:
-            connection.execute("BEGIN IMMEDIATE")
+            begin_write(connection)
             connection.execute(
                 "INSERT INTO orders VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (payload["id"], payload["customer_name"].strip(), payload["customer_email"],

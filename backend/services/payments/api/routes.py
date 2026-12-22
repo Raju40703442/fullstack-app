@@ -1,10 +1,10 @@
-import sqlite3
 from typing import Any
 
 from fastapi import APIRouter, HTTPException
 
 from services.payments.repositories import payments_repository as repository
 from services.payments.schemas import CreatePayment
+from services.shared.db.connection import INTEGRITY_ERRORS, is_unique_violation
 
 router = APIRouter()
 
@@ -24,8 +24,8 @@ def list_payments() -> dict[str, list[dict[str, Any]]]:
 def create_payment(payload: CreatePayment) -> dict[str, Any]:
     try:
         return repository.create_payment(payload.model_dump())
-    except sqlite3.IntegrityError as error:
-        if "UNIQUE constraint failed" in str(error):
+    except INTEGRITY_ERRORS as error:
+        if is_unique_violation(error):
             raise HTTPException(
                 status_code=409,
                 detail="Payment already exists for this order",

@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from services.shared.db.connection import connect, database_path
+from services.shared.db.connection import connect, database_path, is_postgres_path
 
 DB_PATH = database_path("catalog")
 PRODUCT_SEED = [
@@ -15,7 +15,8 @@ PRODUCT_SEED = [
 
 def initialize(db_path: str = DB_PATH) -> None:
     with connect(db_path) as connection:
-        connection.execute("PRAGMA journal_mode = WAL")
+        if not is_postgres_path(db_path):
+            connection.execute("PRAGMA journal_mode = WAL")
         connection.execute(
             """CREATE TABLE IF NOT EXISTS products (
                 id TEXT PRIMARY KEY, name TEXT NOT NULL, category TEXT NOT NULL,
@@ -23,7 +24,7 @@ def initialize(db_path: str = DB_PATH) -> None:
                 color TEXT NOT NULL, created_at TEXT NOT NULL
             )"""
         )
-        if connection.execute("SELECT COUNT(*) FROM products").fetchone()[0] == 0:
+        if connection.execute("SELECT COUNT(*) AS count FROM products").fetchone()["count"] == 0:
             now = datetime.now(timezone.utc).isoformat()
             connection.executemany(
                 """INSERT INTO products

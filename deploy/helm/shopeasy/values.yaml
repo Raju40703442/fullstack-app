@@ -4,10 +4,15 @@ fullnameOverride: ""
 imagePullSecrets: []
 
 backend:
+  enabled: true
   image:
     repository: shopeasy-backend
     tag: local
     pullPolicy: IfNotPresent
+  sqliteStorage:
+    enabled: true
+  migration:
+    enabled: false
   resources:
     requests:
       cpu: 100m
@@ -104,6 +109,28 @@ apiGateway:
 persistence:
   size: 1Gi
   storageClassName: ""
+
+postgres:
+  enabled: true
+  image:
+    repository: postgres
+    tag: 16-alpine
+    pullPolicy: IfNotPresent
+  auth:
+    existingSecret: shopeasy-postgres-auth
+    adminPasswordKey: admin-password
+    appUsernameKey: app-username
+    appPasswordKey: app-password
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+  persistence:
+    size: 2Gi
+    storageClassName: ""
 
 newRelic:
   existingSecret: ""

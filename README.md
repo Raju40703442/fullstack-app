@@ -8,17 +8,17 @@ ShopEasy is a React storefront backed by a microservices application. Docker Com
 >
 > The service databases are isolated SQLite files for a runnable example. Replace them with managed, service-owned production databases and migrations before scaling or deploying for real customers.
 
-## Run the application
+## Run the application on Minikube
 
-Requirements: Docker Engine and the Docker Compose plugin.
+Requirements: Docker Engine, Minikube, kubectl, and Helm 3.
 
 ```bash
-cp .env.example .env
-# Optionally add NEW_RELIC_LICENSE_KEY to .env.
-docker compose up --build
+./deploy.sh
 ```
 
-Open <http://localhost:8080>. Compose exposes the API gateway at <http://localhost:8000>; its `/api/health` endpoint reports the status of each downstream service. The four service databases persist in separate named volumes. Use `docker compose down` to stop the stack; do not use `docker compose down -v` unless you intend to delete that persisted data.
+The script builds both images, starts the `shopeasy` Minikube profile, loads the images into the cluster, deploys the Helm chart, and waits for all six workloads. It prints the storefront URL when deployment is ready. The frontend proxies `/api` to the internal gateway; its `/api/health` endpoint reports the status of all backend services.
+
+Each SQLite-backed service has its own persistent volume claim. Stopping Minikube preserves the data; deleting the `shopeasy` profile removes the cluster and its data. If Docker requires sudo, the script uses the root-owned Minikube profile without changing Docker-group membership.
 
 ## Kubernetes deployment
 

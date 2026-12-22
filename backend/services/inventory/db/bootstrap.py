@@ -1,4 +1,4 @@
-from services.shared.db.connection import connect, database_path
+from services.shared.db.connection import connect, database_path, is_postgres_path
 
 DB_PATH = database_path("inventory")
 SEED_STOCK = {
@@ -9,7 +9,9 @@ SEED_STOCK = {
 
 def initialize(db_path: str = DB_PATH) -> None:
     with connect(db_path) as connection:
-        connection.execute("PRAGMA journal_mode = WAL")
+        is_postgres = is_postgres_path(db_path)
+        if not is_postgres:
+            connection.execute("PRAGMA journal_mode = WAL")
         connection.executescript(
             """
             CREATE TABLE IF NOT EXISTS inventory (
@@ -24,15 +26,19 @@ def initialize(db_path: str = DB_PATH) -> None:
             );
             """
         )
-        columns = {
-            row["name"] for row in connection.execute("PRAGMA table_info(reservations)").fetchall()
-        }
+        if not is_postgres:
+            columns = {
+                row["name"]
+                for row in connection.execute("PRAGMA table_info(reservations)").fetchall()
+            }
+        else:
+            columns = {"status"}
         if "status" not in columns:
             connection.execute(
                 "ALTER TABLE reservations ADD COLUMN status TEXT NOT NULL DEFAULT 'reserved'"
             )
         connection.executemany(
-            "INSERT OR IGNORE INTO inventory(product_id, quantity) VALUES (?, ?)",
+            "INSERT INTO inventory(product_id, quantity) VALUES (?, ?) ON CONFLICT(product_id) DO NOTHING",
             SEED_STOCK.items(),
         )
         connection.commit()
